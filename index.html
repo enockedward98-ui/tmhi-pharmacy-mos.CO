@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TMHI Pharmacy Stock-Movement & MOS Dashboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: '#1B365D',
+            'navy-dark': '#132744',
+            tealbrand: '#335C67',
+            surface: '#F4F6F9',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F4F6F9;
+      color: #1E293B;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .status-Stockout { background-color: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
+    .status-Critical { background-color: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
+    .status-Reorder  { background-color: #DBEAFE; color: #1E40AF; border: 1px solid #93C5FD; }
+    .status-Optimal  { background-color: #DCFCE7; color: #166534; border: 1px solid #86EFAC; }
+    .status-Overstock{ background-color: #F3E8FF; color: #6B21A8; border: 1px solid #D8B4FE; }
+    .nav-tab {
+      transition: all 0.15s ease-in-out;
+    }
+    .nav-tab.active {
+      background-color: #1B365D;
+      color: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+    }
+    .kpi-card {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px -4px rgba(27, 54, 93, 0.12);
+    }
+    /* Custom thin scrollbar for tables */
+    .table-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .table-scroll::-webkit-scrollbar-track { background: #F1F5F9; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 1. STRICT LOGIN SCREEN ==================== -->
+  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-[#132744] via-[#1B365D] to-[#335C67] p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <!-- Branding Header -->
+      <div class="bg-[#1B365D] px-6 py-7 text-center text-white">
+        <div class="mx-auto w-14 h-14 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mb-3">
+          <svg class="w-8 h-8 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </div>
+        <h1 class="text-xl font-extrabold tracking-tight" id="login-inst-name">TMHI Pharmacy</h1>
+        <p class="text-xs text-slate-300 mt-1">Stock-Movement &amp; MOS Dashboard</p>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="p-6 sm:p-8 space-y-5">
+        <div>
+          <p class="text-sm text-slate-600 text-center">
+            Mfumo huu umelindwa. Tafadhali ingiza <strong>Password</strong> yako ili kufungua kitengo chako au Dashboard.
+          </p>
+        </div>
+
+        <div>
+          <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+            Nywila (Password)
+          </label>
+          <div class="relative">
+            <input
+              type="password"
+              id="login-password"
+              required
+              autocomplete="current-password"
+              placeholder="Ingiza password hapa..."
+              class="w-full px-4 py-3 pr-11 rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1B365D] focus:border-[#1B365D] text-sm"
+            />
+            <button
+              type="button"
+              id="toggle-password-btn"
+              title="Onyesha/Ficha Password"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700"
+            >
+              <svg id="eye-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="login-error" class="hidden rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-3.5 py-2.5 flex items-center gap-2">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Password siyo sahihi! Tafadhali jaribu tena au wasiliana na Msimamizi.</span>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-3 px-4 rounded-xl bg-[#1B365D] hover:bg-[#132744] text-white font-semibold text-sm shadow-md transition-colors cursor-pointer"
+        >
+          Ingia (Login)
+        </button>
+
+        <div class="pt-2 border-t border-slate-100 text-center">
+          <p class="text-[11px] text-slate-400">
+            Tanzania Mental Health Institute &bull; Dodoma
+          </p>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 2. MAIN APP SHELL (HIDDEN UNTIL LOGIN) ==================== -->
+  <div id="app-shell" class="hidden flex-col min-h-screen">
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+          <!-- Brand -->
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-[#1B365D] flex items-center justify-center text-white shrink-0">
+              <svg class="w-6 h-6 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+            </div>
+            <div>
+              <h1 id="header-inst-name" class="text-sm sm:text-base font-extrabold text-[#1B365D] leading-tight">
+                TMHI Pharmacy Stock-Movement &amp; MOS Dashboard
+              </h1>
+              <p id="header-report-month" class="text-xs text-slate-500">Ripoti ya Mwezi: Desemba 2026</p>
+            </div>
+          </div>
+
+          <!-- Role Badge & Logout -->
+          <div class="flex items-center gap-2 sm:gap-3">
+            <span id="role-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#335C67]/10 text-[#335C67] border border-[#335C67]/20">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span id="role-badge-text">Admin</span>
+            </span>
+            <button
+              id="logout-btn"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              Toka (Logout)
+            </button>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs (Dynamically built per role) -->
+        <nav id="nav-tabs" class="flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-1 table-scroll"></nav>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <!-- View 1: Dashboard (Admin & Main Store) -->
+      <section id="view-dashboard" class="hidden space-y-6">
+        <!-- 6 Clickable KPI Cards -->
+        <div id="kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4"></div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-bold text-[#1B365D]">Hali ya Akiba kwa Kitengo (Stacked Bar)</h2>
+              <span class="text-[11px] text-slate-400">Idadi ya Dawa</span>
+            </div>
+            <div class="relative h-64 sm:h-72 w-full">
+              <canvas id="unit-bar-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-bold text-[#1B365D]">Mgawanyo wa Jumla (MOS Status)</h2>
+              <span class="text-[11px] text-slate-400">Dawa Zote</span>
+            </div>
+            <div class="relative h-64 sm:h-72 w-full flex items-center justify-center">
+              <canvas id="status-doughnut-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unit Performance Summary Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-[#1B365D]">Muhtasari wa Utendaji kwa Kitengo</h2>
+              <p class="text-xs text-slate-500">Bofya jina la kitengo ili kufungua data zake (Admin pekee).</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto table-scroll">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3 font-semibold">Kitengo (Unit)</th>
+                  <th class="px-3 py-3 font-semibold text-center">Jumla</th>
+                  <th class="px-3 py-3 font-semibold text-center text-red-700">Stockout</th>
+                  <th class="px-3 py-3 font-semibold text-center text-amber-700">Critical</th>
+                  <th class="px-3 py-3 font-semibold text-center text-blue-700">Reorder</th>
+                  <th class="px-3 py-3 font-semibold text-center text-emerald-700">Optimal</th>
+                  <th class="px-3 py-3 font-semibold text-center text-purple-700">Overstock</th>
+                  <th class="px-4 py-3 font-semibold text-right">Wastani MOS</th>
+                </tr>
+              </thead>
+              <tbody id="summary-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 2: Status Lists / Drill-Down (Admin & Main Store) -->
+      <section id="view-status-lists" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <button
+              id="back-to-dashboard-btn"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-[#1B365D] shadow-sm cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+              Rudi kwenye Dashboard
+            </button>
+            <h2 class="text-base sm:text-lg font-extrabold text-[#1B365D]">Orodha ya Dawa kwa Hali (Status Lists)</h2>
+          </div>
+
+          <button
+            id="export-status-csv-btn"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#335C67] hover:bg-[#274851] text-white text-xs font-semibold shadow-sm cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+            </svg>
+            Pakua CSV (Export CSV)
+          </button>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div id="status-filter-pills" class="flex flex-wrap gap-2"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label for="status-unit-filter" class="sr-only">Chuja kwa Kitengo</label>
+              <select id="status-unit-filter" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1B365D] bg-white">
+                <option value="ALL">Vitengo Vyote (All Units)</option>
+              </select>
+            </div>
+            <div>
+              <label for="status-search" class="sr-only">Tafuta dawa</label>
+              <input
+                type="text"
+                id="status-search"
+                placeholder="Tafuta jina la dawa, code, au batch..."
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto table-scroll">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3 font-semibold">Kitengo</th>
+                  <th class="px-3 py-3 font-semibold">Code</th>
+                  <th class="px-3 py-3 font-semibold">Jina la Dawa</th>
+                  <th class="px-3 py-3 font-semibold text-right">Closing Stock</th>
+                  <th class="px-3 py-3 font-semibold text-right">Dispensed AMC</th>
+                  <th class="px-3 py-3 font-semibold text-right">MOS</th>
+                  <th class="px-3 py-3 font-semibold text-center">Hali (Status)</th>
+                  <th class="px-3 py-3 font-semibold">Expiry Date</th>
+                  <th class="px-3 py-3 font-semibold">Batch No</th>
+                </tr>
+              </thead>
+              <tbody id="status-lists-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div id="status-lists-empty" class="hidden py-10 text-center text-sm text-slate-400">
+            Hakuna dawa zinazolingana na vichujio ulivyochagua.
+          </div>
+        </div>
+      </section>
+
+      <!-- View 3: Unit Data Entry View -->
+      <section id="view-unit" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="unit-view-title" class="text-base sm:text-lg font-extrabold text-[#1B365D]">Kitengo</h2>
+            <p id="unit-view-subtitle" class="text-xs text-slate-500">Lead Time: 2.0 miezi</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="add-item-btn"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1B365D] hover:bg-[#132744] text-white text-xs font-semibold shadow-sm cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Ongeza Dawa Mpya
+            </button>
+            <button
+              id="export-unit-csv-btn"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#335C67] hover:bg-[#274851] text-white text-xs font-semibold shadow-sm cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+              </svg>
+              Pakua CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Search -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
+          <input
+            type="text"
+            id="unit-search"
+            placeholder="Tafuta dawa katika kitengo hiki (jina, code, batch, maelezo)..."
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
+          />
+        </div>
+
+        <!-- Unit Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto table-scroll">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] tracking-wider border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-3 font-semibold">Code</th>
+                  <th class="px-3 py-3 font-semibold">Jina la Dawa</th>
+                  <th class="px-2 py-3 font-semibold">Unit</th>
+                  <th class="px-2 py-3 font-semibold text-right">Opening</th>
+                  <th class="px-2 py-3 font-semibold text-right">Received</th>
+                  <th class="px-2 py-3 font-semibold text-right">Dispensed AMC</th>
+                  <th class="px-2 py-3 font-semibold text-right bg-slate-100/70">Closing</th>
+                  <th class="px-2 py-3 font-semibold text-right bg-slate-100/70">MOS</th>
+                  <th class="px-2 py-3 font-semibold text-right bg-slate-100/70">Reorder Pt</th>
+                  <th class="px-3 py-3 font-semibold text-center">Status</th>
+                  <th class="px-3 py-3 font-semibold">Expiry / Batch</th>
+                  <th class="px-3 py-3 font-semibold text-center">Vitendo</th>
+                </tr>
+              </thead>
+              <tbody id="unit-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div id="unit-table-empty" class="hidden py-10 text-center text-sm text-slate-400">
+            Hakuna dawa zilizopatikana katika kitengo hiki.
+          </div>
+        </div>
+      </section>
+
+      <!-- View 4: Admin Settings View (Admin ONLY) -->
+      <section id="view-settings" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-[#1B365D]">Mipangilio ya Mfumo (Admin Settings)</h2>
+            <p class="text-xs text-slate-500">Sehemu hii inaonekana na kuhaririwa na Admin pekee.</p>
+          </div>
+          <button
+            id="reset-data-btn"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold cursor-pointer"
+          >
+            Futa Data Zote &amp; Weka Mfano
+          </button>
+        </div>
+
+        <form id="settings-form" class="space-y-6">
+          <!-- General Settings -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-[#1B365D] border-b border-slate-100 pb-2">1. Mipangilio ya Jumla &amp; Vigezo vya MOS</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Jina la Taasisi</label>
+                <input type="text" id="set-inst-name" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Mwezi wa Ripoti</label>
+                <input type="text" id="set-report-month" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Critical MOS Threshold (&lt; miezi)</label>
+                <input type="number" step="0.1" min="0.1" id="set-critical-mos" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Overstock MOS Threshold (&gt; miezi)</label>
+                <input type="number" step="0.1" min="1" id="set-overstock-mos" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Admin Password (Ufikiaji Wote)</label>
+                <input type="text" id="set-admin-pass" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Main Store / Dashboard Password</label>
+                <input type="text" id="set-store-pass" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Units Settings -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <h3 class="text-sm font-bold text-[#1B365D] border-b border-slate-100 pb-2">2. Mipangilio ya Vitengo (Lead Time &amp; Passwords)</h3>
+            <div class="overflow-x-auto table-scroll">
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2.5">Kitengo ID</th>
+                    <th class="px-3 py-2.5">Jina Linaloonekana (Display Name)</th>
+                    <th class="px-3 py-2.5">Lead Time (Miezi)</th>
+                    <th class="px-3 py-2.5">Unit Password</th>
+                  </tr>
+                </thead>
+                <tbody id="settings-units-body" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Firebase Sync Settings -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <h3 class="text-sm font-bold text-[#1B365D] border-b border-slate-100 pb-2">3. Muunganisho wa Data za Pamoja (Firebase Sync)</h3>
+            <p class="text-xs text-slate-600">Ili watumiaji wa vitengo vyote waone na kuhifadhi data zile zile, unganisha mfumo na Firebase. Baada ya kuunganisha, <strong>pakua firebase-config.js</strong> na uliweke GitHub kando ya index.html &mdash; kila mtumiaji ataunganishwa moja kwa moja bila kuweka chochote.</p>
+            <div id="fb-status-box" class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-xs text-slate-700 leading-relaxed"></div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="open-firebase-modal-btn" class="px-3.5 py-2 rounded-xl bg-[#1B365D] text-white text-xs font-semibold cursor-pointer">Weka / Badili Firebase Config</button>
+              <button type="button" id="download-fbconfig-btn" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer">Pakua firebase-config.js</button>
+              <button type="button" id="copy-rules-btn" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer">Nakili Firestore Rules</button>
+              <button type="button" id="migrate-local-btn" class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer">Hamisha Data ya Local &rarr; Cloud</button>
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button
+              type="submit"
+              class="px-6 py-2.5 rounded-xl bg-[#1B365D] hover:bg-[#132744] text-white font-semibold text-sm shadow-md cursor-pointer"
+            >
+              Hifadhi Mipangilio
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-[11px] text-slate-400">
+      TMHI Pharmacy Stock-Movement &amp; MOS Dashboard &bull; <span id="footer-storage-mode">Hali ya awali (Local/Demo fallback) hadi Firebase iunganishwe.</span>
+    </footer>
+  </div>
+
+  <!-- ==================== 2B. FIREBASE CONFIG MODAL (ADMIN) ==================== -->
+  <div id="firebase-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="bg-[#1B365D] text-white px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold">Mipangilio ya Firebase (Real-Time Sync)</h3>
+          <p class="text-[11px] text-slate-300">Bandika funguo za mradi wako wa Firebase ili vitengo vyote 6 vishirikishe data moja kwa moja.</p>
+        </div>
+        <button id="close-firebase-modal-btn" class="text-slate-300 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <form id="firebase-config-form" class="p-5 space-y-3.5 overflow-y-auto text-xs">
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-slate-600 space-y-1">
+          <div class="font-semibold text-[#1B365D]">Mwongozo wa Haraka:</div>
+          <p>1. Fungua Firebase Console &rarr; Project Settings &rarr; Web App SDK config.</p>
+          <p>2. Washa <strong>Authentication (Email/Password)</strong> au <strong>Anonymous</strong> na <strong>Firestore Database</strong>.</p>
+          <p>3. Bandika JSON ya <code>firebaseConfig</code> hapa chini (au jaza sehemu moja moja) kisha bofya <strong>Unganisha &amp; Hifadhi</strong>.</p>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Bandika JSON ya firebaseConfig (Hiari - inajaza sehemu zote)</label>
+          <textarea id="fb-json-paste" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}' class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-[11px] focus:ring-2 focus:ring-[#1B365D] focus:outline-none"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">apiKey</label>
+            <input type="text" id="fb-apiKey" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">authDomain</label>
+            <input type="text" id="fb-authDomain" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">projectId</label>
+            <input type="text" id="fb-projectId" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">storageBucket</label>
+            <input type="text" id="fb-storageBucket" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">messagingSenderId</label>
+            <input type="text" id="fb-messagingSenderId" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">appId</label>
+            <input type="text" id="fb-appId" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="clear-firebase-btn" class="px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 font-semibold hover:bg-red-100 cursor-pointer">
+            Ondoa Config ya Kivinjari Hiki
+          </button>
+          <div class="flex gap-2">
+            <button type="button" id="cancel-firebase-modal-btn" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer">Ghairi</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-[#1B365D] hover:bg-[#132744] text-white font-semibold cursor-pointer">Unganisha &amp; Hifadhi</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 3. ADD / EDIT MEDICINE MODAL ==================== -->
+  <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="bg-[#1B365D] text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 id="modal-title" class="text-sm font-bold">Ongeza Dawa Mpya</h3>
+        <button id="close-modal-btn" class="text-slate-300 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <form id="item-form" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="item-edit-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Item Code</label>
+            <input type="text" id="item-code" required placeholder="Mf. MED-016" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Aina ya Kipimo (Unit)</label>
+            <input type="text" id="item-uom" required placeholder="Tab / Cap / Vial / Amp" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Jina la Dawa (Medicine Name)</label>
+            <input type="text" id="item-name" required placeholder="Mf. Paracetamol 500mg Tablet" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Opening Balance</label>
+            <input type="number" min="0" id="item-open" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Received Qty</label>
+            <input type="number" min="0" id="item-rec" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Dispensed AMC</label>
+            <input type="number" min="0" id="item-amc" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Expiry Date</label>
+            <input type="date" id="item-exp" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Batch No</label>
+            <input type="text" id="item-batch" placeholder="Mf. B2601A" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Maelezo (Notes)</label>
+            <input type="text" id="item-notes" placeholder="Hiari (Optional)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-[#1B365D] focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="cancel-modal-btn" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+            Ghairi
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-[#1B365D] hover:bg-[#132744] text-white text-xs font-semibold cursor-pointer">
+            Hifadhi Dawa
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-[#1B365D] text-white text-xs font-semibold shadow-lg transition-all"></div>
+
+  <!-- Config ya Firebase ya pamoja (inatoka GitHub, faili firebase-config.js) -->
+  <script src="firebase-config.js"></script>
+  <!-- ==================== 4. FIREBASE MODULE & APP LOGIC ==================== -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      getDocs,
+      getDoc,
+      writeBatch
+    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    const STORAGE_KEY = 'tmhi_pharmacy_mos_v1';
+    const FB_CONFIG_KEY = 'tmhi_firebase_config_v1';
+    const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'tmhi-pharmacy-mos';
+
+    // Default Configuration & Preloaded Sample Data
+    function getDefaultState() {
+      return {
+        settings: {
+          instName: 'TMHI Pharmacy Stock-Movement & MOS Dashboard',
+          reportMonth: 'Desemba 2026',
+          criticalThreshold: 1.0,
+          overstockThreshold: 6.0,
+          adminPassword: 'ENOCK_ADMIN2026',
+          storePassword: 'STORE2026',
+          units: [
+            { id: 'EMD', name: 'EMD Pharmacy', leadTime: 1.5, password: 'EMD2026' },
+            { id: 'IPD', name: 'IPD Pharmacy', leadTime: 2.0, password: 'IPD2026' },
+            { id: 'ITEGA', name: 'Itega Pharmacy', leadTime: 2.0, password: 'ITEGA2026' },
+            { id: 'COMMUNITY', name: 'Community Pharmacy', leadTime: 1.5, password: 'COMM2026' },
+            { id: 'MAIN_STORE', name: 'Main Store', leadTime: 2.0, password: 'STORE2026' },
+            { id: 'ISANGA', name: 'Isanga Pharmacy', leadTime: 2.0, password: 'ISANGA2026' }
+          ]
+        },
+        items: [
+          { id: 'i1', unitId: 'EMD', code: 'MED-001', name: 'Paracetamol 500mg Tablet', uom: 'Tab', open: 5000, rec: 10000, amc: 4500, exp: '2027-08-31', batch: 'B2601A', notes: '' },
+          { id: 'i2', unitId: 'EMD', code: 'MED-002', name: 'Ceftriaxone 1g Injection', uom: 'Vial', open: 200, rec: 500, amc: 680, exp: '2027-03-31', batch: 'CF9921', notes: 'High demand' },
+          { id: 'i3', unitId: 'EMD', code: 'MED-003', name: 'Normal Saline 0.9% 500ml', uom: 'Bottle', open: 120, rec: 0, amc: 150, exp: '2027-06-30', batch: 'NS4410', notes: 'Urgent transfer' },
+          { id: 'i4', unitId: 'IPD', code: 'MED-004', name: 'Haloperidol 5mg Tablet', uom: 'Tab', open: 3000, rec: 4000, amc: 1800, exp: '2028-01-31', batch: 'HL7712', notes: '' },
+          { id: 'i5', unitId: 'IPD', code: 'MED-005', name: 'Olanzapine 10mg Tablet', uom: 'Tab', open: 1200, rec: 1500, amc: 1400, exp: '2027-11-30', batch: 'OL3309', notes: 'Monitor closely' },
+          { id: 'i6', unitId: 'IPD', code: 'MED-006', name: 'Diazepam 5mg/ml Injection', uom: 'Amp', open: 80, rec: 100, amc: 190, exp: '2027-05-31', batch: 'DZ1002', notes: 'DDA controlled' },
+          { id: 'i7', unitId: 'ITEGA', code: 'MED-007', name: 'Chlorpromazine 100mg Tablet', uom: 'Tab', open: 4000, rec: 6000, amc: 2200, exp: '2027-12-31', batch: 'CP8821', notes: '' },
+          { id: 'i8', unitId: 'ITEGA', code: 'MED-008', name: 'Carbamazepine 200mg Tablet', uom: 'Tab', open: 6000, rec: 12000, amc: 2000, exp: '2028-04-30', batch: 'CB5519', notes: 'Excess stock' },
+          { id: 'i9', unitId: 'COMMUNITY', code: 'MED-009', name: 'Amoxicillin 500mg Capsule', uom: 'Cap', open: 2500, rec: 3000, amc: 2600, exp: '2027-09-30', batch: 'AM2234', notes: '' },
+          { id: 'i10', unitId: 'COMMUNITY', code: 'MED-010', name: 'Fluoxetine 20mg Capsule', uom: 'Cap', open: 400, rec: 0, amc: 500, exp: '2027-07-31', batch: 'FX9081', notes: 'Stockout risk' },
+          { id: 'i11', unitId: 'MAIN_STORE', code: 'MED-011', name: 'Sodium Valproate 200mg Tablet', uom: 'Tab', open: 25000, rec: 30000, amc: 9000, exp: '2028-06-30', batch: 'SV1120', notes: 'Reserve stock' },
+          { id: 'i12', unitId: 'MAIN_STORE', code: 'MED-012', name: 'Risperidone 2mg Tablet', uom: 'Tab', open: 15000, rec: 10000, amc: 6000, exp: '2028-02-28', batch: 'RS6643', notes: '' },
+          { id: 'i13', unitId: 'MAIN_STORE', code: 'MED-013', name: 'Amitriptyline 25mg Tablet', uom: 'Tab', open: 1000, rec: 2000, amc: 4000, exp: '2027-04-30', batch: 'AT4490', notes: 'Order placed' },
+          { id: 'i14', unitId: 'ISANGA', code: 'MED-014', name: 'Haloperidol Decanoate 50mg/ml', uom: 'Amp', open: 150, rec: 200, amc: 110, exp: '2027-10-31', batch: 'HD3011', notes: '' },
+          { id: 'i15', unitId: 'ISANGA', code: 'MED-015', name: 'Artane (Trihexyphenidyl) 2mg', uom: 'Tab', open: 2000, rec: 5000, amc: 1500, exp: '2028-03-31', batch: 'TH8842', notes: '' }
+        ]
+      };
+    }
+
+    let state = loadLocalState();
+    let session = null;
+    let activeTab = '';
+    let activeStatusFilter = 'ALL';
+    let currentUnitViewId = 'EMD';
+    let barChartInstance = null;
+    let doughnutChartInstance = null;
+
+    // Firebase Runtime State
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let fbUser = null;
+    let fbConnected = false;
+    let fbSource = '';
+    let settingsReady = false;
+    const localItemsAtStart = JSON.parse(JSON.stringify(state.items || []));
+    let unsubItems = null;
+    let unsubSettings = null;
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.warn('Could not load state from localStorage:', e);
+      }
+      return getDefaultState();
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save state:', e);
+      }
+    }
+
+    function validCfg(c) { return c && c.apiKey && c.projectId && !String(c.apiKey).startsWith('PASTE'); }
+    function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+    // Kipaumbele: mazingira -> kivinjari (Admin override) -> firebase-config.js (GitHub, kwa wote)
+    function loadFirebaseConfig() {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          const p = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          if (validCfg(p)) { fbSource = 'injected'; return p; }
+        } catch (e) {}
+      }
+      try {
+        const raw = localStorage.getItem(FB_CONFIG_KEY);
+        if (raw) { const p = JSON.parse(raw); if (validCfg(p)) { fbSource = 'browser'; return p; } }
+      } catch (e) {}
+      if (validCfg(window.TMHI_FIREBASE_CONFIG)) { fbSource = 'file'; return window.TMHI_FIREBASE_CONFIG; }
+      fbSource = '';
+      return null;
+    }
+
+    function updateFbStatusBox() {
+      const el = document.getElementById('fb-status-box');
+      if (!el) return;
+      const cfg = loadFirebaseConfig();
+      const src = { injected: 'mazingira ya mwenyeji', browser: 'kivinjari hiki pekee (watumiaji wengine HAWATAUNGANISHWA hadi uweke firebase-config.js GitHub)', file: 'firebase-config.js (GitHub) &mdash; watumiaji wote wanaunganishwa' }[fbSource];
+      el.innerHTML = cfg
+        ? `Mradi: <b>${esc(cfg.projectId)}</b><br>Chanzo cha config: ${src}<br>Hali: ${fbConnected ? '&#9989; Imeunganishwa &mdash; data zinashirikiwa na watumiaji wote' : '&#9888;&#65039; Haijaunganishwa (angalia Authentication &amp; Rules)'}`
+        : 'Firebase haijawekwa. Data zinahifadhiwa kwenye kivinjari hiki tu (hazishirikiwi).';
+    }
+
+    function setSyncBanner(mode, text) {
+      const loginBanner = document.getElementById('login-sync-status');
+      const headerBadge = document.getElementById('sync-status-badge');
+      const footerEl = document.getElementById('footer-storage-mode');
+
+      if (loginBanner) {
+        loginBanner.textContent = text;
+        loginBanner.className = mode === 'live'
+          ? 'rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold px-3 py-2 text-center'
+          : 'rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-medium px-3 py-2 text-center';
+      }
+      if (headerBadge) {
+        headerBadge.textContent = text;
+        headerBadge.className = mode === 'live'
+          ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200'
+          : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+      }
+      if (footerEl) footerEl.textContent = text;
+      updateFbStatusBox();
+    }
+
+    function getItemsCollectionRef() {
+      return collection(fbDb, 'artifacts', APP_ID, 'public', 'data', 'tmhi_stock_items');
+    }
+
+    function getSettingsDocRef() {
+      return doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'tmhi_settings', 'global');
+    }
+
+    async function initFirebaseSync() {
+      const cfg = loadFirebaseConfig();
+      if (!cfg) {
+        if (unsubItems) { unsubItems(); unsubItems = null; }
+        if (unsubSettings) { unsubSettings(); unsubSettings = null; }
+        fbConnected = false;
+        settingsReady = true;
+        setSyncBanner('local', 'Hali ya Demo/Local: Firebase haijaunganishwa (Admin anaweza kuunganisha kwenye Settings).');
+        return;
+      }
+
+      try {
+        settingsReady = false;
+        if (unsubItems) { unsubItems(); unsubItems = null; }
+        if (unsubSettings) { unsubSettings(); unsubSettings = null; }
+
+        for (const app of getApps()) {
+          await deleteApp(app);
+        }
+
+        fbApp = initializeApp(cfg);
+        fbAuth = getAuth(fbApp);
+        fbDb = getFirestore(fbApp);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(fbAuth, __initial_auth_token);
+        } else {
+          await signInAnonymously(fbAuth);
+        }
+
+        fbUser = fbAuth.currentUser;
+        if (!fbUser) throw new Error('Auth failed');
+
+        fbConnected = true;
+        setSyncBanner('live', `Live Sync: Firestore Imeunganishwa (${cfg.projectId})`);
+
+        // Weka mipangilio ya awali (passwords) mara ya kwanza tu; dawa hazijazwi na data ya mfano
+        const sSnap = await getDoc(getSettingsDocRef());
+        if (!sSnap.exists()) await setDoc(getSettingsDocRef(), getDefaultState().settings);
+
+        // Live Settings Listener
+        unsubSettings = onSnapshot(
+          getSettingsDocRef(),
+          (docSnap) => {
+            if (docSnap.exists()) {
+              settingsReady = true;
+              state.settings = { ...getDefaultState().settings, ...docSnap.data() };
+              saveLocalState();
+              updateBranding();
+              if (session) {
+                buildNavTabs();
+                document.querySelectorAll('#nav-tabs .nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
+                refreshActiveView();
+              }
+            }
+          },
+          (err) => {
+            console.error('Settings listener error:', err);
+            setSyncBanner('local', 'Hitilafu ya kusoma mipangilio ya Firestore.');
+          }
+        );
+
+        // Live Stock Items Listener
+        unsubItems = onSnapshot(
+          getItemsCollectionRef(),
+          (querySnap) => {
+            const loaded = [];
+            querySnap.forEach(d => loaded.push({ id: d.id, ...d.data() }));
+            state.items = loaded;
+            saveLocalState();
+            if (session) refreshActiveView();
+          },
+          (err) => {
+            console.error('Items listener error:', err);
+            setSyncBanner('local', 'Hitilafu ya Real-Time Sync. Angalia Firestore Rules.');
+          }
+        );
+
+        onAuthStateChanged(fbAuth, (u) => {
+          fbUser = u;
+        });
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        fbConnected = false;
+        settingsReady = true;
+        setSyncBanner('local', `Imeshindwa kuunganisha Firebase (${err.code || err.message}) — inatumia Local mode. Hakikisha Anonymous Auth imewashwa.`);
+      }
+    }
+
+    function refreshActiveView() {
+      if (activeTab === 'DASHBOARD') renderDashboard();
+      else if (activeTab === 'STATUS_LISTS') renderStatusLists();
+      else if (activeTab.startsWith('UNIT_')) renderUnitTable();
+      else if (activeTab === 'SETTINGS') renderSettingsView();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    // ==================== CALCULATIONS ====================
+    function getUnitConfig(unitId) {
+      return state.settings.units.find(u => u.id === unitId) || { id: unitId, name: unitId, leadTime: 2.0, password: '' };
+    }
+
+    function computeItemMetrics(item) {
+      const unitCfg = getUnitConfig(item.unitId);
+      const open = Number(item.open) || 0;
+      const rec = Number(item.rec) || 0;
+      const amc = Number(item.amc) || 0;
+      const closing = open + rec - amc;
+      const mos = amc === 0 ? 0 : closing / amc;
+      const reorderPoint = amc * Number(unitCfg.leadTime || 1);
+
+      let status = 'Optimal';
+      if (closing <= 0) status = 'Stockout';
+      else if (mos < Number(state.settings.criticalThreshold)) status = 'Critical';
+      else if (mos < Number(unitCfg.leadTime)) status = 'Reorder';
+      else if (mos > Number(state.settings.overstockThreshold)) status = 'Overstock';
+
+      return { ...item, unitName: unitCfg.name, leadTime: unitCfg.leadTime, closing, mos, reorderPoint, status };
+    }
+
+    function getAllComputedItems() {
+      return state.items.map(computeItemMetrics);
+    }
+
+    function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
+    function fmtMOS(n) { return Number(n).toFixed(2); }
+
+    // ==================== LOGIN / LOGOUT ====================
+    document.getElementById('toggle-password-btn').addEventListener('click', () => {
+      const inp = document.getElementById('login-password');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const pass = document.getElementById('login-password').value.trim();
+      const errEl = document.getElementById('login-error');
+      if (!settingsReady) { showToast('Inasawazisha data na Firebase... jaribu tena baada ya sekunde chache.'); return; }
+
+      if (pass === state.settings.adminPassword) {
+        session = { role: 'ADMIN', label: 'Admin (Ufikiaji Wote)' };
+      } else if (pass === state.settings.storePassword) {
+        session = { role: 'STORE', unitId: 'MAIN_STORE', label: 'Main Store / Dashboard' };
+      } else {
+        const matchedUnit = state.settings.units.find(u => u.id !== 'MAIN_STORE' && u.password === pass);
+        if (matchedUnit) {
+          session = { role: 'UNIT', unitId: matchedUnit.id, label: matchedUnit.name };
+        } else {
+          errEl.classList.remove('hidden');
+          return;
+        }
+      }
+
+      errEl.classList.add('hidden');
+      document.getElementById('login-password').value = '';
+      enterApp();
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      session = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('flex');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-password').focus();
+    });
+
+    function enterApp() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('app-shell').classList.add('flex');
+      document.getElementById('role-badge-text').textContent = session.label;
+      updateBranding();
+      buildNavTabs();
+
+      if (session.role === 'ADMIN' || session.role === 'STORE') {
+        switchTab('DASHBOARD');
+      } else {
+        currentUnitViewId = session.unitId;
+        switchTab('UNIT_' + session.unitId);
+      }
+    }
+
+    function updateBranding() {
+      document.getElementById('login-inst-name').textContent = state.settings.instName;
+      document.getElementById('header-inst-name').textContent = state.settings.instName;
+      document.getElementById('header-report-month').textContent = `Ripoti ya Mwezi: ${state.settings.reportMonth}`;
+    }
+
+    // ==================== NAVIGATION ====================
+    function buildNavTabs() {
+      const nav = document.getElementById('nav-tabs');
+      nav.innerHTML = '';
+
+      const tabs = [];
+      if (session.role === 'ADMIN' || session.role === 'STORE') {
+        tabs.push({ id: 'DASHBOARD', label: 'Dashboard' });
+        tabs.push({ id: 'STATUS_LISTS', label: 'Status Lists' });
+      }
+      if (session.role === 'ADMIN') {
+        state.settings.units.forEach(u => tabs.push({ id: 'UNIT_' + u.id, label: u.name }));
+        tabs.push({ id: 'SETTINGS', label: 'Settings (Admin)' });
+      } else if (session.role === 'STORE') {
+        const ms = getUnitConfig('MAIN_STORE');
+        tabs.push({ id: 'UNIT_MAIN_STORE', label: ms.name });
+      } else if (session.role === 'UNIT') {
+        const u = getUnitConfig(session.unitId);
+        tabs.push({ id: 'UNIT_' + u.id, label: u.name });
+      }
+
+      tabs.forEach(t => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.tab = t.id;
+        btn.textContent = t.label;
+        btn.className = 'nav-tab px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap cursor-pointer';
+        btn.addEventListener('click', () => switchTab(t.id));
+        nav.appendChild(btn);
+      });
+    }
+
+    function switchTab(tabId) {
+      activeTab = tabId;
+      document.querySelectorAll('#nav-tabs .nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+      ['view-dashboard', 'view-status-lists', 'view-unit', 'view-settings'].forEach(id => document.getElementById(id).classList.add('hidden'));
+
+      if (tabId === 'DASHBOARD') {
+        document.getElementById('view-dashboard').classList.remove('hidden');
+        renderDashboard();
+      } else if (tabId === 'STATUS_LISTS') {
+        document.getElementById('view-status-lists').classList.remove('hidden');
+        renderStatusLists();
+      } else if (tabId.startsWith('UNIT_')) {
+        currentUnitViewId = tabId.replace('UNIT_', '');
+        document.getElementById('view-unit').classList.remove('hidden');
+        renderUnitView();
+      } else if (tabId === 'SETTINGS') {
+        document.getElementById('view-settings').classList.remove('hidden');
+        renderSettingsView();
+      }
+    }
+
+    // ==================== DASHBOARD VIEW ====================
+    function renderDashboard() {
+      const all = getAllComputedItems();
+      const counts = {
+        Total: all.length,
+        Stockout: all.filter(i => i.status === 'Stockout').length,
+        Critical: all.filter(i => i.status === 'Critical').length,
+        Reorder: all.filter(i => i.status === 'Reorder').length,
+        Optimal: all.filter(i => i.status === 'Optimal').length,
+        Overstock: all.filter(i => i.status === 'Overstock').length
+      };
+
+      const kpiDefs = [
+        { key: 'ALL', label: 'Jumla ya Dawa', val: counts.Total, border: 'border-l-[#1B365D]', text: 'text-[#1B365D]' },
+        { key: 'Stockout', label: 'Stockout', val: counts.Stockout, border: 'border-l-red-600', text: 'text-red-700' },
+        { key: 'Critical', label: 'Critical', val: counts.Critical, border: 'border-l-amber-500', text: 'text-amber-700' },
+        { key: 'Reorder', label: 'Reorder', val: counts.Reorder, border: 'border-l-blue-600', text: 'text-blue-700' },
+        { key: 'Optimal', label: 'Optimal', val: counts.Optimal, border: 'border-l-emerald-600', text: 'text-emerald-700' },
+        { key: 'Overstock', label: 'Overstock', val: counts.Overstock, border: 'border-l-purple-600', text: 'text-purple-700' }
+      ];
+
+      const kpiGrid = document.getElementById('kpi-grid');
+      kpiGrid.innerHTML = '';
+      kpiDefs.forEach(k => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `kpi-card text-left bg-white rounded-2xl border border-slate-200 border-l-4 ${k.border} p-4 shadow-sm cursor-pointer`;
+        card.innerHTML = `
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">${k.label}</div>
+          <div class="text-2xl sm:text-3xl font-extrabold ${k.text} mt-1">${k.val}</div>
+          <div class="text-[10px] text-slate-400 mt-1">Bofya kuona orodha &rarr;</div>
+        `;
+        card.addEventListener('click', () => {
+          activeStatusFilter = k.key;
+          switchTab('STATUS_LISTS');
+        });
+        kpiGrid.appendChild(card);
+      });
+
+      const tbody = document.getElementById('summary-table-body');
+      tbody.innerHTML = '';
+
+      const unitLabels = [];
+      const barData = { Stockout: [], Critical: [], Reorder: [], Optimal: [], Overstock: [] };
+
+      state.settings.units.forEach(u => {
+        const items = all.filter(i => i.unitId === u.id);
+        const cStockout = items.filter(i => i.status === 'Stockout').length;
+        const cCritical = items.filter(i => i.status === 'Critical').length;
+        const cReorder = items.filter(i => i.status === 'Reorder').length;
+        const cOptimal = items.filter(i => i.status === 'Optimal').length;
+        const cOverstock = items.filter(i => i.status === 'Overstock').length;
+        const avgMos = items.length ? (items.reduce((s, x) => s + x.mos, 0) / items.length) : 0;
+
+        unitLabels.push(u.name.replace(' Pharmacy', ''));
+        barData.Stockout.push(cStockout);
+        barData.Critical.push(cCritical);
+        barData.Reorder.push(cReorder);
+        barData.Optimal.push(cOptimal);
+        barData.Overstock.push(cOverstock);
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+        const canOpen = session.role === 'ADMIN' || (session.role === 'STORE' && u.id === 'MAIN_STORE');
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-semibold text-[#1B365D]">
+            ${canOpen
+              ? `<button type="button" class="hover:underline text-left cursor-pointer" data-open-unit="${u.id}">${u.name}</button>`
+              : `<span>${u.name}</span>`
+            }
+          </td>
+          <td class="px-3 py-3 text-center font-bold">${items.length}</td>
+          <td class="px-3 py-3 text-center text-red-700 font-semibold">${cStockout}</td>
+          <td class="px-3 py-3 text-center text-amber-700 font-semibold">${cCritical}</td>
+          <td class="px-3 py-3 text-center text-blue-700 font-semibold">${cReorder}</td>
+          <td class="px-3 py-3 text-center text-emerald-700 font-semibold">${cOptimal}</td>
+          <td class="px-3 py-3 text-center text-purple-700 font-semibold">${cOverstock}</td>
+          <td class="px-4 py-3 text-right font-semibold">${fmtMOS(avgMos)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('[data-open-unit]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab('UNIT_' + btn.dataset.openUnit));
+      });
+
+      if (barChartInstance) barChartInstance.destroy();
+      const barCtx = document.getElementById('unit-bar-chart').getContext('2d');
+      barChartInstance = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels: unitLabels,
+          datasets: [
+            { label: 'Stockout', data: barData.Stockout, backgroundColor: '#DC2626' },
+            { label: 'Critical', data: barData.Critical, backgroundColor: '#F59E0B' },
+            { label: 'Reorder', data: barData.Reorder, backgroundColor: '#2563EB' },
+            { label: 'Optimal', data: barData.Optimal, backgroundColor: '#16A34A' },
+            { label: 'Overstock', data: barData.Overstock, backgroundColor: '#9333EA' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+          },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+        }
+      });
+
+      if (doughnutChartInstance) doughnutChartInstance.destroy();
+      const doughCtx = document.getElementById('status-doughnut-chart').getContext('2d');
+      doughnutChartInstance = new Chart(doughCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Stockout', 'Critical', 'Reorder', 'Optimal', 'Overstock'],
+          datasets: [{
+            data: [counts.Stockout, counts.Critical, counts.Reorder, counts.Optimal, counts.Overstock],
+            backgroundColor: ['#DC2626', '#F59E0B', '#2563EB', '#16A34A', '#9333EA'],
+            borderWidth: 2,
+            borderColor: '#FFFFFF'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+        }
+      });
+    }
+
+    // ==================== STATUS LISTS VIEW ====================
+    document.getElementById('back-to-dashboard-btn').addEventListener('click', () => switchTab('DASHBOARD'));
+    document.getElementById('status-unit-filter').addEventListener('change', renderStatusListsTable);
+    document.getElementById('status-search').addEventListener('input', renderStatusListsTable);
+
+    function renderStatusLists() {
+      const sel = document.getElementById('status-unit-filter');
+      const prevVal = sel.value;
+      sel.innerHTML = '<option value="ALL">Vitengo Vyote (All Units)</option>';
+      state.settings.units.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = u.name;
+        sel.appendChild(opt);
+      });
+      sel.value = prevVal || 'ALL';
+
+      const pillsEl = document.getElementById('status-filter-pills');
+      pillsEl.innerHTML = '';
+      const statuses = [
+        { id: 'ALL', label: 'Zote (All)' },
+        { id: 'Stockout', label: 'Stockout' },
+        { id: 'Critical', label: 'Critical' },
+        { id: 'Reorder', label: 'Reorder' },
+        { id: 'Optimal', label: 'Optimal' },
+        { id: 'Overstock', label: 'Overstock' }
+      ];
+      statuses.forEach(s => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = activeStatusFilter === s.id;
+        btn.textContent = s.label;
+        btn.className = `px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+          isActive ? 'bg-[#1B365D] text-white border-[#1B365D]' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+        }`;
+        btn.addEventListener('click', () => {
+          activeStatusFilter = s.id;
+          renderStatusLists();
+        });
+        pillsEl.appendChild(btn);
+      });
+
+      renderStatusListsTable();
+    }
+
+    function getFilteredStatusItems() {
+      const unitFilter = document.getElementById('status-unit-filter').value;
+      const q = document.getElementById('status-search').value.trim().toLowerCase();
+      return getAllComputedItems().filter(item => {
+        if (activeStatusFilter !== 'ALL' && item.status !== activeStatusFilter) return false;
+        if (unitFilter !== 'ALL' && item.unitId !== unitFilter) return false;
+        if (q) {
+          const hay = `${item.unitName} ${esc(item.code)} ${esc(item.name)} ${esc(item.batch)} ${esc(item.notes)}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderStatusListsTable() {
+      const rows = getFilteredStatusItems();
+      const tbody = document.getElementById('status-lists-body');
+      const empty = document.getElementById('status-lists-empty');
+      tbody.innerHTML = '';
+
+      if (rows.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      rows.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-medium text-slate-700">${item.unitName}</td>
+          <td class="px-3 py-3 font-mono text-xs text-slate-600">${esc(item.code)}</td>
+          <td class="px-3 py-3 font-semibold text-slate-900">${esc(item.name)}</td>
+          <td class="px-3 py-3 text-right font-semibold">${fmtNum(item.closing)}</td>
+          <td class="px-3 py-3 text-right text-slate-600">${fmtNum(item.amc)}</td>
+          <td class="px-3 py-3 text-right font-bold">${fmtMOS(item.mos)}</td>
+          <td class="px-3 py-3 text-center"><span class="status-badge status-${item.status}">${item.status}</span></td>
+          <td class="px-3 py-3 text-slate-600 whitespace-nowrap">${item.exp || '-'}</td>
+          <td class="px-3 py-3 font-mono text-xs text-slate-500">${item.batch || '-'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ==================== UNIT DATA ENTRY VIEW ====================
+    document.getElementById('unit-search').addEventListener('input', renderUnitTable);
+
+    function renderUnitView() {
+      const unitCfg = getUnitConfig(currentUnitViewId);
+      document.getElementById('unit-view-title').textContent = unitCfg.name;
+      document.getElementById('unit-view-subtitle').textContent = `Lead Time: ${unitCfg.leadTime} miezi | Critical < ${state.settings.criticalThreshold} MOS | Overstock > ${state.settings.overstockThreshold} MOS`;
+      document.getElementById('unit-search').value = '';
+      renderUnitTable();
+    }
+
+    function getUnitItemsFiltered() {
+      const q = document.getElementById('unit-search').value.trim().toLowerCase();
+      return getAllComputedItems().filter(item => {
+        if (item.unitId !== currentUnitViewId) return false;
+        if (q) {
+          const hay = `${esc(item.code)} ${esc(item.name)} ${esc(item.batch)} ${esc(item.notes)}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderUnitTable() {
+      const rows = getUnitItemsFiltered();
+      const tbody = document.getElementById('unit-table-body');
+      const empty = document.getElementById('unit-table-empty');
+      tbody.innerHTML = '';
+
+      if (rows.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      rows.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+        tr.innerHTML = `
+          <td class="px-3 py-3 font-mono text-xs text-slate-600">${esc(item.code)}</td>
+          <td class="px-3 py-3">
+            <div class="font-semibold text-slate-900">${esc(item.name)}</div>
+            ${item.notes ? `<div class="text-[11px] text-slate-500">${esc(item.notes)}</div>` : ''}
+          </td>
+          <td class="px-2 py-3 text-slate-600">${esc(item.uom)}</td>
+          <td class="px-2 py-3 text-right">${fmtNum(item.open)}</td>
+          <td class="px-2 py-3 text-right">${fmtNum(item.rec)}</td>
+          <td class="px-2 py-3 text-right">${fmtNum(item.amc)}</td>
+          <td class="px-2 py-3 text-right font-bold bg-slate-50/70">${fmtNum(item.closing)}</td>
+          <td class="px-2 py-3 text-right font-bold bg-slate-50/70">${fmtMOS(item.mos)}</td>
+          <td class="px-2 py-3 text-right text-slate-600 bg-slate-50/70">${fmtNum(Math.round(item.reorderPoint))}</td>
+          <td class="px-3 py-3 text-center"><span class="status-badge status-${item.status}">${item.status}</span></td>
+          <td class="px-3 py-3 text-xs text-slate-600 whitespace-nowrap">
+            <div>${item.exp || '-'}</div>
+            <div class="font-mono text-[11px] text-slate-400">${item.batch || '-'}</div>
+          </td>
+          <td class="px-3 py-3 text-center whitespace-nowrap">
+            <button type="button" data-edit="${item.id}" class="text-xs font-semibold text-blue-700 hover:underline mr-2 cursor-pointer">Hariri</button>
+            <button type="button" data-delete="${item.id}" class="text-xs font-semibold text-red-600 hover:underline cursor-pointer">Futa</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', () => openItemModal(btn.dataset.edit)));
+      tbody.querySelectorAll('[data-delete]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.delete;
+          const found = state.items.find(x => x.id === id);
+          if (!found) return;
+          if (confirm(`Una uhakika unataka kufuta "${found.name}"?`)) {
+            if (fbConnected && fbUser) {
+              await deleteDoc(doc(getItemsCollectionRef(), id));
+            } else {
+              state.items = state.items.filter(x => x.id !== id);
+              saveLocalState();
+              renderUnitTable();
+            }
+            showToast('Dawa imefutwa.');
+          }
+        });
+      });
+    }
+
+    // ==================== ADD / EDIT MODAL ====================
+    document.getElementById('add-item-btn').addEventListener('click', () => openItemModal(null));
+    document.getElementById('close-modal-btn').addEventListener('click', closeItemModal);
+    document.getElementById('cancel-modal-btn').addEventListener('click', closeItemModal);
+
+    function openItemModal(editId) {
+      const modal = document.getElementById('item-modal');
+      const title = document.getElementById('modal-title');
+      document.getElementById('item-form').reset();
+      document.getElementById('item-edit-id').value = editId || '';
+
+      if (editId) {
+        const it = state.items.find(x => x.id === editId);
+        if (!it) return;
+        title.textContent = 'Hariri Taarifa za Dawa';
+        document.getElementById('item-code').value = it.code;
+        document.getElementById('item-uom').value = it.uom;
+        document.getElementById('item-name').value = it.name;
+        document.getElementById('item-open').value = it.open;
+        document.getElementById('item-rec').value = it.rec;
+        document.getElementById('item-amc').value = it.amc;
+        document.getElementById('item-exp').value = it.exp;
+        document.getElementById('item-batch').value = it.batch || '';
+        document.getElementById('item-notes').value = it.notes || '';
+      } else {
+        title.textContent = `Ongeza Dawa Mpya (${getUnitConfig(currentUnitViewId).name})`;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeItemModal() {
+      const modal = document.getElementById('item-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('item-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('item-edit-id').value;
+      const payload = {
+        code: document.getElementById('item-code').value.trim(),
+        uom: document.getElementById('item-uom').value.trim(),
+        name: document.getElementById('item-name').value.trim(),
+        open: Number(document.getElementById('item-open').value) || 0,
+        rec: Number(document.getElementById('item-rec').value) || 0,
+        amc: Number(document.getElementById('item-amc').value) || 0,
+        exp: document.getElementById('item-exp').value,
+        batch: document.getElementById('item-batch').value.trim(),
+        notes: document.getElementById('item-notes').value.trim(),
+        updatedAt: Date.now()
+      };
+
+      if (editId) {
+        if (fbConnected && fbUser) {
+          await updateDoc(doc(getItemsCollectionRef(), editId), payload);
+        } else {
+          const idx = state.items.findIndex(x => x.id === editId);
+          if (idx !== -1) state.items[idx] = { ...state.items[idx], ...payload };
+          saveLocalState();
+          renderUnitTable();
+        }
+        showToast('Taarifa za dawa zimesasishwa.');
+      } else {
+        const newId = 'i_' + Date.now();
+        const newItem = { id: newId, unitId: currentUnitViewId, ...payload };
+        if (fbConnected && fbUser) {
+          await setDoc(doc(getItemsCollectionRef(), newId), newItem);
+        } else {
+          state.items.push(newItem);
+          saveLocalState();
+          renderUnitTable();
+        }
+        showToast('Dawa mpya imeongezwa.');
+      }
+
+      closeItemModal();
+    });
+
+    // ==================== CSV EXPORT ====================
+    function exportToCSV(filename, rows) {
+      const headers = ['Unit', 'Item_Code', 'Medicine_Name', 'UOM', 'Opening_Balance', 'Received_Qty', 'Dispensed_AMC', 'Closing_Stock', 'Lead_Time_Months', 'MOS', 'Reorder_Point', 'Status', 'Expiry_Date', 'Batch_No', 'Notes'];
+      const csvLines = [headers.join(',')];
+      rows.forEach(r => {
+        const vals = [
+          r.unitName, r.code, r.name, r.uom, r.open, r.rec, r.amc, r.closing,
+          r.leadTime, fmtMOS(r.mos), Math.round(r.reorderPoint), r.status, r.exp, r.batch, r.notes
+        ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
+        csvLines.push(vals.join(','));
+      });
+      const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`CSV imepakuliwa: ${filename}`);
+    }
+
+    document.getElementById('export-status-csv-btn').addEventListener('click', () => {
+      exportToCSV(`TMHI_Status_List_${activeStatusFilter}.csv`, getFilteredStatusItems());
+    });
+
+    document.getElementById('export-unit-csv-btn').addEventListener('click', () => {
+      exportToCSV(`TMHI_${currentUnitViewId}_Stock.csv`, getUnitItemsFiltered());
+    });
+
+    // ==================== ADMIN SETTINGS & FIREBASE MODAL ====================
+    function renderSettingsView() {
+      document.getElementById('set-inst-name').value = state.settings.instName;
+      document.getElementById('set-report-month').value = state.settings.reportMonth;
+      document.getElementById('set-critical-mos').value = state.settings.criticalThreshold;
+      document.getElementById('set-overstock-mos').value = state.settings.overstockThreshold;
+      document.getElementById('set-admin-pass').value = state.settings.adminPassword;
+      document.getElementById('set-store-pass').value = state.settings.storePassword;
+      updateFbStatusBox();
+
+      const tbody = document.getElementById('settings-units-body');
+      tbody.innerHTML = '';
+      state.settings.units.forEach(u => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="px-3 py-2.5 font-mono text-xs text-slate-500">${u.id}</td>
+          <td class="px-3 py-2.5"><input type="text" data-unit-name="${u.id}" value="${esc(u.name)}" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm" /></td>
+          <td class="px-3 py-2.5"><input type="number" step="0.1" min="0.1" data-unit-lt="${u.id}" value="${u.leadTime}" required class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm" /></td>
+          <td class="px-3 py-2.5"><input type="text" data-unit-pass="${u.id}" value="${esc(u.password)}" required class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm" /></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      state.settings.instName = document.getElementById('set-inst-name').value.trim();
+      state.settings.reportMonth = document.getElementById('set-report-month').value.trim();
+      state.settings.criticalThreshold = Number(document.getElementById('set-critical-mos').value) || 1.0;
+      state.settings.overstockThreshold = Number(document.getElementById('set-overstock-mos').value) || 6.0;
+      state.settings.adminPassword = document.getElementById('set-admin-pass').value.trim();
+      state.settings.storePassword = document.getElementById('set-store-pass').value.trim();
+
+      state.settings.units.forEach(u => {
+        const nameInp = document.querySelector(`[data-unit-name="${u.id}"]`);
+        const ltInp = document.querySelector(`[data-unit-lt="${u.id}"]`);
+        const passInp = document.querySelector(`[data-unit-pass="${u.id}"]`);
+        if (nameInp) u.name = nameInp.value.trim();
+        if (ltInp) u.leadTime = Number(ltInp.value) || 1.5;
+        if (passInp) u.password = passInp.value.trim();
+      });
+
+      saveLocalState();
+      if (fbConnected && fbUser) {
+        await setDoc(getSettingsDocRef(), state.settings, { merge: true });
+      }
+      updateBranding();
+      buildNavTabs();
+      document.querySelectorAll('#nav-tabs .nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
+      showToast('Mipangilio imehifadhiwa na kusawazishwa!');
+    });
+
+    document.getElementById('reset-data-btn').addEventListener('click', async () => {
+      if (prompt('ONYO: Hii itafuta data ZOTE za vitengo vyote na kuweka data ya mfano. Andika FUTA kuendelea:') === 'FUTA') {
+        const defaults = getDefaultState();
+        state = defaults;
+        saveLocalState();
+        if (fbConnected && fbUser) {
+          const old = await getDocs(getItemsCollectionRef());
+          for (const d of old.docs) await deleteDoc(d.ref);
+          await setDoc(getSettingsDocRef(), defaults.settings, { merge: true });
+          const batch = writeBatch(fbDb);
+          defaults.items.forEach(item => batch.set(doc(getItemsCollectionRef(), item.id), { ...item, updatedAt: Date.now() }));
+          await batch.commit();
+        }
+        updateBranding();
+        buildNavTabs();
+        renderSettingsView();
+        showToast('Data ya mfano imerudishwa.');
+      }
+    });
+
+    // Firebase Config Modal Handlers
+    function openFirebaseModal() {
+      const cfg = loadFirebaseConfig() || {};
+      document.getElementById('fb-json-paste').value = '';
+      document.getElementById('fb-apiKey').value = cfg.apiKey || '';
+      document.getElementById('fb-authDomain').value = cfg.authDomain || '';
+      document.getElementById('fb-projectId').value = cfg.projectId || '';
+      document.getElementById('fb-storageBucket').value = cfg.storageBucket || '';
+      document.getElementById('fb-messagingSenderId').value = cfg.messagingSenderId || '';
+      document.getElementById('fb-appId').value = cfg.appId || '';
+      const m = document.getElementById('firebase-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeFirebaseModal() {
+      const m = document.getElementById('firebase-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    const openFbBtn = document.getElementById('open-firebase-modal-btn');
+    if (openFbBtn) openFbBtn.addEventListener('click', openFirebaseModal);
+    document.getElementById('close-firebase-modal-btn').addEventListener('click', closeFirebaseModal);
+    document.getElementById('cancel-firebase-modal-btn').addEventListener('click', closeFirebaseModal);
+
+    document.getElementById('fb-json-paste').addEventListener('input', (e) => {
+      const raw = e.target.value.trim();
+      const match = raw.match(/\{[\s\S]*\}/);
+      if (!match) return;
+      try {
+        const obj = JSON.parse(match[0]);
+        if (obj.apiKey) document.getElementById('fb-apiKey').value = obj.apiKey;
+        if (obj.authDomain) document.getElementById('fb-authDomain').value = obj.authDomain;
+        if (obj.projectId) document.getElementById('fb-projectId').value = obj.projectId;
+        if (obj.storageBucket) document.getElementById('fb-storageBucket').value = obj.storageBucket;
+        if (obj.messagingSenderId) document.getElementById('fb-messagingSenderId').value = obj.messagingSenderId;
+        if (obj.appId) document.getElementById('fb-appId').value = obj.appId;
+      } catch (_) {}
+    });
+
+    document.getElementById('firebase-config-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cfg = {
+        apiKey: document.getElementById('fb-apiKey').value.trim(),
+        authDomain: document.getElementById('fb-authDomain').value.trim(),
+        projectId: document.getElementById('fb-projectId').value.trim(),
+        storageBucket: document.getElementById('fb-storageBucket').value.trim(),
+        messagingSenderId: document.getElementById('fb-messagingSenderId').value.trim(),
+        appId: document.getElementById('fb-appId').value.trim()
+      };
+      if (!cfg.apiKey || !cfg.projectId) {
+        showToast('Tafadhali weka angalau apiKey na projectId.');
+        return;
+      }
+      localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
+      closeFirebaseModal();
+      showToast('Inaunganisha na Firebase...');
+      await initFirebaseSync();
+    });
+
+    document.getElementById('clear-firebase-btn').addEventListener('click', async () => {
+      localStorage.removeItem(FB_CONFIG_KEY);
+      if (unsubItems) { unsubItems(); unsubItems = null; }
+      if (unsubSettings) { unsubSettings(); unsubSettings = null; }
+      closeFirebaseModal();
+      await initFirebaseSync();
+      showToast('Mipangilio ya kivinjari hiki imeondolewa.');
+    });
+
+    const RULES_TEXT = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /artifacts/tmhi-pharmacy-mos/public/data/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}`;
+    document.getElementById('download-fbconfig-btn').addEventListener('click', () => {
+      const cfg = loadFirebaseConfig();
+      if (!cfg) { showToast('Weka Firebase config kwanza.'); return; }
+      const txt = '// Firebase config ya pamoja kwa watumiaji wote (si siri; usalama uko kwenye Firestore Rules)\nwindow.TMHI_FIREBASE_CONFIG = ' + JSON.stringify(cfg, null, 2) + ';\n';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([txt], { type: 'text/javascript' }));
+      a.download = 'firebase-config.js';
+      a.click();
+      showToast('Weka faili hili GitHub kando ya index.html.');
+    });
+    document.getElementById('copy-rules-btn').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(RULES_TEXT); showToast('Rules zimenakiliwa. Bandika Firebase > Firestore > Rules > Publish.'); }
+      catch (e) { prompt('Nakili rules hizi:', RULES_TEXT); }
+    });
+    document.getElementById('migrate-local-btn').addEventListener('click', async () => {
+      if (!(fbConnected && fbUser)) { showToast('Unganisha Firebase kwanza.'); return; }
+      const items = localItemsAtStart;
+      if (!items.length) { showToast('Hakuna data ya Local ya kuhamisha.'); return; }
+      if (!confirm(`Hamisha dawa ${items.length} zilizokuwa kwenye kivinjari hiki kwenda Firebase?`)) return;
+      for (let k = 0; k < items.length; k += 400) {
+        const b = writeBatch(fbDb);
+        items.slice(k, k + 400).forEach(it => b.set(doc(getItemsCollectionRef(), it.id), { ...it, updatedAt: Date.now() }));
+        await b.commit();
+      }
+      showToast('Data imehamishwa kwenda Firebase.');
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      if (fbConnected) showToast('Imeshindwa kuhifadhi Firebase: ' + (e.reason?.code || e.reason?.message || 'hitilafu'));
+    });
+
+    // Init branding & Firebase sync
+    updateBranding();
+    initFirebaseSync();
+  </script>
+</body>
+</html>
